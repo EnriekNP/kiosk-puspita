@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Lexend", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  
+  --color-brand-navy: #1e2a78;
+  --color-brand-navy-dark: #151e54;
+  --color-gold-primary: #e0a81a;
+  --color-gold-accent: #D4AF37;
+  --color-gold-light: #f3d97f;
+  --color-bg-light: #fdfcfb;
+}
+
+body {
+  font-family: var(--font-display);
+  background-color: var(--color-bg-light);
+  color: var(--color-brand-navy);
+}
+
+/* Hide scrollbar for kiosk feel */
+::-webkit-scrollbar {
+  display: none;
+}
