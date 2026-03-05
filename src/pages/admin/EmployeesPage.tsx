@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useReactToPrint } from 'react-to-print';
 import { useAuth } from '@/context/AuthContext';
 import * as XLSX from 'xlsx';
+import { adminFetch } from '@/lib/api';
 
 export default function EmployeesPage() {
   const { user } = useAuth();
@@ -36,7 +37,7 @@ export default function EmployeesPage() {
   }, []);
 
   const fetchEmployees = async () => {
-    const res = await fetch('/api/admin/employees');
+    const res = await adminFetch('/api/admin/employees');
     const data = await res.json();
     setEmployees(data);
   };
@@ -50,7 +51,7 @@ export default function EmployeesPage() {
     if (!confirm('Apakah Anda yakin ingin menghapus karyawan ini? Data penilaian terkait mungkin akan hilang.')) return;
     
     try {
-      const res = await fetch(`/api/admin/employees/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`/api/admin/employees/${id}`, { method: 'DELETE' });
       if (res.ok) {
         fetchEmployees();
       } else {
@@ -72,7 +73,7 @@ export default function EmployeesPage() {
     formData.append('photo', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await adminFetch('/api/admin/upload', {
         method: 'POST',
         body: formData
       });
@@ -95,14 +96,14 @@ export default function EmployeesPage() {
     
     if (selectedEmployee) {
       // Update existing
-      await fetch(`/api/admin/employees/${selectedEmployee.id}`, {
+      await adminFetch(`/api/admin/employees/${selectedEmployee.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...formData, is_active: selectedEmployee.is_active })
       });
     } else {
       // Create new
-      await fetch('/api/admin/employees', {
+      await adminFetch('/api/admin/employees', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -128,7 +129,7 @@ export default function EmployeesPage() {
   };
 
   const handleToggleActive = async (emp: any) => {
-    await fetch(`/api/admin/employees/${emp.id}`, {
+    await adminFetch(`/api/admin/employees/${emp.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...emp, is_active: !emp.is_active })
@@ -177,7 +178,7 @@ export default function EmployeesPage() {
           return;
         }
 
-        const res = await fetch('/api/admin/employees/bulk', {
+        const res = await adminFetch('/api/admin/employees/bulk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ employees: employeesToUpload })
@@ -215,7 +216,7 @@ export default function EmployeesPage() {
     setIsGenerating(true);
     
     try {
-      const res = await fetch('/api/admin/generate-token', {
+      const res = await adminFetch('/api/admin/generate-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 

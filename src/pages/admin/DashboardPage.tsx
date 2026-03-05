@@ -17,6 +17,7 @@ import {
   ResponsiveContainer,
   Cell
 } from 'recharts';
+import { adminFetch } from '@/lib/api';
 
 interface DashboardStats {
   totalRatings: number;
@@ -42,7 +43,7 @@ export default function DashboardPage() {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch('/api/admin/stats');
+      const response = await adminFetch('/api/admin/stats');
       const data = await response.json();
       setStats(data);
     } catch (error) {

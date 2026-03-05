@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSettings } from '@/context/SettingsContext';
 import { useAuth } from '@/context/AuthContext';
 import { Save, RefreshCw, Plus, Trash2, Shield, Key } from 'lucide-react';
+import { adminFetch } from '@/lib/api';
 
 export default function SettingsPage() {
   const { settings, updateSettings } = useSettings();
@@ -21,7 +22,7 @@ export default function SettingsPage() {
   
   // Change Password State
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [passwordData, setPasswordData] = useState({ newPassword: '', confirmPassword: '' });
+  const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   useEffect(() => {
     if (settings) {
@@ -40,7 +41,7 @@ export default function SettingsPage() {
 
   const fetchUsers = async () => {
     try {
-      const res = await fetch('/api/admin/users');
+      const res = await adminFetch('/api/admin/users');
       const data = await res.json();
       setUsers(data);
     } catch (error) {
@@ -50,7 +51,7 @@ export default function SettingsPage() {
 
   const fetchEmployees = async () => {
     try {
-      const res = await fetch('/api/admin/employees');
+      const res = await adminFetch('/api/admin/employees');
       const data = await res.json();
       setEmployees(data);
     } catch (error) {
@@ -69,7 +70,7 @@ export default function SettingsPage() {
     e.preventDefault();
     if (user?.role !== 'admin') return;
     try {
-      const res = await fetch('/api/admin/users', {
+      const res = await adminFetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newUser)
@@ -95,18 +96,22 @@ export default function SettingsPage() {
     }
     
     try {
-      const res = await fetch('/api/admin/change-password', {
+      const res = await adminFetch('/api/admin/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user?.id, newPassword: passwordData.newPassword })
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        })
       });
       
       if (res.ok) {
         setShowPasswordModal(false);
-        setPasswordData({ newPassword: '', confirmPassword: '' });
+        setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
         alert('Password berhasil diubah');
       } else {
-        alert('Gagal mengubah password');
+        const data = await res.json();
+        alert(data.message || 'Gagal mengubah password');
       }
     } catch (error) {
       alert('Error changing password');
@@ -286,6 +291,14 @@ export default function SettingsPage() {
           <div className="bg-white p-6 rounded-xl w-full max-w-sm">
             <h3 className="text-lg font-bold mb-4">Ubah Password</h3>
             <form onSubmit={handleChangePassword} className="space-y-4">
+              <input 
+                type="password"
+                placeholder="Password Saat Ini"
+                className="w-full p-2 border rounded"
+                value={passwordData.currentPassword}
+                onChange={e => setPasswordData({...passwordData, currentPassword: e.target.value})}
+                required
+              />
               <input 
                 type="password"
                 placeholder="Password Baru" 

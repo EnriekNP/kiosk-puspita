@@ -77,7 +77,7 @@ export default function LoginPage() {
         </form>
         
         <div className="mt-4 text-center text-xs text-gray-500">
-          Petunjuk: admin / admin123
+          Gunakan akun admin yang sudah dikonfigurasi.
         </div>
       </div>
     </div>
