@@ -21,3 +21,13 @@ View your app in AI Studio: https://ai.studio/apps/a651bb28-364e-4255-b0e2-9474b
    - `BOOTSTRAP_ADMIN_PASSWORD`
 3. Run the app:
    `npm run dev`
+
+## E2E Test
+
+Run automated API/security E2E:
+
+`npm run test:e2e`
+
+Manual UI checklist:
+
+`tests/e2e/UI_CHECKLIST.md`

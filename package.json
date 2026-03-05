@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:e2e": "tsx tests/e2e/run-e2e.ts",
+    "test:e2e:report": "npm run test:e2e || true && ls -1t test-results/e2e-report-*.md | head -n 1"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",
