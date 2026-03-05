@@ -240,14 +240,27 @@ export function createAdminRouter() {
     const { name, employee_id, job_title, photo_url, join_date } = req.body;
     const id = uuidv4();
 
+    if (!name || !employee_id || !job_title) {
+      return res.status(400).json({ success: false, message: 'name, employee_id, and job_title are required' });
+    }
+
     try {
+      const existing = db.prepare('SELECT id FROM employees WHERE employee_id = ?').get(employee_id) as { id: string } | undefined;
+      if (existing) {
+        return res.status(409).json({ success: false, message: 'employee_id already exists' });
+      }
+
       const stmt = db.prepare(`
         INSERT INTO employees (id, name, employee_id, job_title, photo_url, join_date)
         VALUES (?, ?, ?, ?, ?, ?)
       `);
       stmt.run(id, name, employee_id, job_title, photo_url, join_date || null);
       res.json({ success: true, id });
-    } catch {
+    } catch (error) {
+      // Fallback in case of race-condition between existence check and insert.
+      if (error && typeof error === 'object' && 'code' in error && (error as any).code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        return res.status(409).json({ success: false, message: 'employee_id already exists' });
+      }
       res.status(500).json({ success: false, message: 'Failed to create employee' });
     }
   });
@@ -256,7 +269,18 @@ export function createAdminRouter() {
     const { id } = req.params;
     const { name, employee_id, job_title, photo_url, is_active, join_date } = req.body;
 
+    if (!name || !employee_id || !job_title) {
+      return res.status(400).json({ success: false, message: 'name, employee_id, and job_title are required' });
+    }
+
     try {
+      const duplicate = db
+        .prepare('SELECT id FROM employees WHERE employee_id = ? AND id != ?')
+        .get(employee_id, id) as { id: string } | undefined;
+      if (duplicate) {
+        return res.status(409).json({ success: false, message: 'employee_id already exists' });
+      }
+
       const stmt = db.prepare(`
         UPDATE employees
         SET name = ?, employee_id = ?, job_title = ?, photo_url = ?, is_active = ?, join_date = ?
@@ -264,7 +288,10 @@ export function createAdminRouter() {
       `);
       stmt.run(name, employee_id, job_title, photo_url, is_active ? 1 : 0, join_date || null, id);
       res.json({ success: true });
-    } catch {
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && (error as any).code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        return res.status(409).json({ success: false, message: 'employee_id already exists' });
+      }
       res.status(500).json({ success: false, message: 'Failed to update employee' });
     }
   });

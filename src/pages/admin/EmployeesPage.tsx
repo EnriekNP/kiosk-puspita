@@ -14,6 +14,8 @@ export default function EmployeesPage() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [generatedToken, setGeneratedToken] = useState<any>(null);
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const componentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -93,30 +95,41 @@ export default function EmployeesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (selectedEmployee) {
-      // Update existing
-      await adminFetch(`/api/admin/employees/${selectedEmployee.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, is_active: selectedEmployee.is_active })
-      });
-    } else {
-      // Create new
-      await adminFetch('/api/admin/employees', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      const res = selectedEmployee
+        ? await adminFetch(`/api/admin/employees/${selectedEmployee.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...formData, is_active: selectedEmployee.is_active })
+          })
+        : await adminFetch('/api/admin/employees', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+          });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(payload.message || 'Gagal menyimpan data karyawan.');
+        return;
+      }
+
+      setShowModal(false);
+      setSelectedEmployee(null);
+      setFormData({ name: '', employee_id: '', job_title: '', photo_url: '', join_date: '' });
+      fetchEmployees();
+    } catch {
+      setFormError('Terjadi kesalahan koneksi.');
+    } finally {
+      setIsSaving(false);
     }
-    
-    setShowModal(false);
-    setSelectedEmployee(null);
-    setFormData({ name: '', employee_id: '', job_title: '', photo_url: '', join_date: '' });
-    fetchEmployees();
   };
 
   const handleEdit = (emp: any) => {
+    setFormError('');
     setSelectedEmployee(emp);
     setFormData({
       name: emp.name,
