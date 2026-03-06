@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
 import { Download, Filter } from 'lucide-react';
+import { adminFetch } from '@/lib/api';
 
 export default function RatingsPage() {
   const [ratings, setRatings] = useState<any[]>([]);
@@ -21,7 +22,7 @@ export default function RatingsPage() {
   }, [filters]);
 
   const fetchEmployees = async () => {
-    const res = await fetch('/api/admin/employees');
+    const res = await adminFetch('/api/admin/employees');
     const data = await res.json();
     setEmployees(data);
   };
@@ -32,7 +33,7 @@ export default function RatingsPage() {
     if (filters.startDate) params.append('startDate', filters.startDate);
     if (filters.endDate) params.append('endDate', filters.endDate);
 
-    const res = await fetch(`/api/admin/ratings?${params.toString()}`);
+    const res = await adminFetch(`/api/admin/ratings?${params.toString()}`);
     const data = await res.json();
     setRatings(data);
   };

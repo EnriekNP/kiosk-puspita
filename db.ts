@@ -3,11 +3,25 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
+import fs from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const dbPath = path.join(__dirname, 'database.sqlite');
+const legacyDbPath = path.join(__dirname, 'database.sqlite');
+const configuredDbPath = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(process.cwd(), 'data', 'database.sqlite');
+
+const dbPath = fs.existsSync(configuredDbPath) || !fs.existsSync(legacyDbPath)
+  ? configuredDbPath
+  : legacyDbPath;
+
+const dbDir = path.dirname(dbPath);
+if (!fs.existsSync(dbDir)) {
+  fs.mkdirSync(dbDir, { recursive: true });
+}
+
 const db = new Database(dbPath);
 
 // Enable foreign keys
@@ -81,10 +95,10 @@ export function initDb() {
 
   // Migration: Add whatsapp column to ratings if it doesn't exist
   try {
-    const tableInfo = db.prepare("PRAGMA table_info(ratings)").all() as any[];
-    const hasWhatsapp = tableInfo.some(col => col.name === 'whatsapp');
+    const tableInfo = db.prepare('PRAGMA table_info(ratings)').all() as any[];
+    const hasWhatsapp = tableInfo.some((col) => col.name === 'whatsapp');
     if (!hasWhatsapp) {
-      db.exec("ALTER TABLE ratings ADD COLUMN whatsapp TEXT");
+      db.exec('ALTER TABLE ratings ADD COLUMN whatsapp TEXT');
       console.log('Migration: Added whatsapp column to ratings table');
     }
   } catch (error) {
@@ -93,10 +107,10 @@ export function initDb() {
 
   // Migration: Add employee_id column to users if it doesn't exist
   try {
-    const tableInfo = db.prepare("PRAGMA table_info(users)").all() as any[];
-    const hasEmployeeId = tableInfo.some(col => col.name === 'employee_id');
+    const tableInfo = db.prepare('PRAGMA table_info(users)').all() as any[];
+    const hasEmployeeId = tableInfo.some((col) => col.name === 'employee_id');
     if (!hasEmployeeId) {
-      db.exec("ALTER TABLE users ADD COLUMN employee_id TEXT REFERENCES employees(id)");
+      db.exec('ALTER TABLE users ADD COLUMN employee_id TEXT REFERENCES employees(id)');
       console.log('Migration: Added employee_id column to users table');
     }
   } catch (error) {
@@ -105,38 +119,44 @@ export function initDb() {
 
   // Migration: Add join_date column to employees if it doesn't exist
   try {
-    const tableInfo = db.prepare("PRAGMA table_info(employees)").all() as any[];
-    const hasJoinDate = tableInfo.some(col => col.name === 'join_date');
+    const tableInfo = db.prepare('PRAGMA table_info(employees)').all() as any[];
+    const hasJoinDate = tableInfo.some((col) => col.name === 'join_date');
     if (!hasJoinDate) {
-      db.exec("ALTER TABLE employees ADD COLUMN join_date TEXT");
+      db.exec('ALTER TABLE employees ADD COLUMN join_date TEXT');
       console.log('Migration: Added join_date column to employees table');
     }
   } catch (error) {
     console.error('Migration error (employees join_date):', error);
   }
 
-  // Seed initial data if empty
-  const stmt = db.prepare('SELECT count(*) as count FROM employees');
-  const result = stmt.get() as { count: number };
-  
-  // Check if users exist, if not create default admin
+  const employeeCount = db.prepare('SELECT count(*) as count FROM employees').get() as { count: number };
+
+  // Bootstrap admin from environment variables only when users table is empty
   const userCount = db.prepare('SELECT count(*) as count FROM users').get() as { count: number };
   if (userCount.count === 0) {
-    const hashedPassword = bcrypt.hashSync('admin123', 10);
-    const insertUser = db.prepare('INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)');
-    insertUser.run(uuidv4(), 'admin', hashedPassword, 'admin');
-    console.log('Default admin user created: admin / admin123');
+    const bootstrapUsername = process.env.BOOTSTRAP_ADMIN_USERNAME;
+    const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+
+    if (bootstrapUsername && bootstrapPassword) {
+      const hashedPassword = bcrypt.hashSync(bootstrapPassword, 10);
+      const insertUser = db.prepare('INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)');
+      insertUser.run(uuidv4(), bootstrapUsername, hashedPassword, 'admin');
+      console.log(`Bootstrap admin user created: ${bootstrapUsername}`);
+    } else {
+      console.warn('Users table is empty. Set BOOTSTRAP_ADMIN_USERNAME and BOOTSTRAP_ADMIN_PASSWORD to create initial admin.');
+    }
   }
-  
-  if (result.count === 0) {
+
+  if (employeeCount.count === 0) {
     console.log('Seeding database...');
-    
+
     // Seed Settings
     const insertSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)');
     insertSetting.run('app_logo_url', 'https://i.postimg.cc/hvbdrptH/Logo-Puspita.png');
     insertSetting.run('app_name', 'Toko Mas Puspita');
     insertSetting.run('kiosk_welcome_text', 'Pindai Struk Anda untuk Memberikan Penilaian');
     insertSetting.run('kiosk_instruction_text', 'Posisikan kode QR struk Anda di dalam kotak');
+
     const insertEmployee = db.prepare(`
       INSERT INTO employees (id, name, employee_id, job_title, photo_url, is_active)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -150,7 +170,7 @@ export function initDb() {
       'https://lh3.googleusercontent.com/aida-public/AB6AXuAU48ikcuVkUog9UK7trWINlN6hEI7eoE-055kdRyL9_kf7gfa49B4fDNGswAsaX3Y0lpHxzdkfcqQXaO6fT6o9m9Sx-13M911LQewxHCCuGaekteyR_o-qFf4rgHPE8vnpoJ8rIVCeXJ_SLvd3LMaLyhL5nn-mPc_00F9CIyX5SJOz7nA9MvRvEEC5deplAqaKMMA4-_tPMzYS0n6MFjYe8-KEN0BWGAs6gaJkWhByJRIdMGrwe2INnMYY2NzpXREo199TNQ188vE',
       1
     );
-    
+
     insertEmployee.run(
       'emp_2',
       'Siti Aminah',
@@ -160,24 +180,16 @@ export function initDb() {
       1
     );
 
-    // Create a valid transaction for testing
     const insertTransaction = db.prepare(`
       INSERT INTO transactions (id, employee_id, transaction_code, expires_at, is_rated)
       VALUES (?, ?, ?, ?, ?)
     `);
-    
-    // Valid token for 24 hours for testing purposes (usually 10 mins)
+
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    insertTransaction.run(
-      'trans_1',
-      'emp_1',
-      'TEST-TOKEN-123',
-      tomorrow.toISOString(),
-      0
-    );
-    
+
+    insertTransaction.run('trans_1', 'emp_1', 'TEST-TOKEN-123', tomorrow.toISOString(), 0);
+
     console.log('Database seeded. Use QR code "TEST-TOKEN-123" to test.');
   }
 }

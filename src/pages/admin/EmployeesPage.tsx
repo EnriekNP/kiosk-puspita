@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useReactToPrint } from 'react-to-print';
 import { useAuth } from '@/context/AuthContext';
 import * as XLSX from 'xlsx';
+import { adminFetch } from '@/lib/api';
 
 export default function EmployeesPage() {
   const { user } = useAuth();
@@ -13,6 +14,8 @@ export default function EmployeesPage() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<any>(null);
   const [generatedToken, setGeneratedToken] = useState<any>(null);
+  const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const componentRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -36,7 +39,7 @@ export default function EmployeesPage() {
   }, []);
 
   const fetchEmployees = async () => {
-    const res = await fetch('/api/admin/employees');
+    const res = await adminFetch('/api/admin/employees');
     const data = await res.json();
     setEmployees(data);
   };
@@ -50,7 +53,7 @@ export default function EmployeesPage() {
     if (!confirm('Apakah Anda yakin ingin menghapus karyawan ini? Data penilaian terkait mungkin akan hilang.')) return;
     
     try {
-      const res = await fetch(`/api/admin/employees/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`/api/admin/employees/${id}`, { method: 'DELETE' });
       if (res.ok) {
         fetchEmployees();
       } else {
@@ -72,7 +75,7 @@ export default function EmployeesPage() {
     formData.append('photo', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await adminFetch('/api/admin/upload', {
         method: 'POST',
         body: formData
       });
@@ -92,30 +95,41 @@ export default function EmployeesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (selectedEmployee) {
-      // Update existing
-      await fetch(`/api/admin/employees/${selectedEmployee.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, is_active: selectedEmployee.is_active })
-      });
-    } else {
-      // Create new
-      await fetch('/api/admin/employees', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
+    setFormError('');
+    setIsSaving(true);
+
+    try {
+      const res = selectedEmployee
+        ? await adminFetch(`/api/admin/employees/${selectedEmployee.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...formData, is_active: selectedEmployee.is_active })
+          })
+        : await adminFetch('/api/admin/employees', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+          });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFormError(payload.message || 'Gagal menyimpan data karyawan.');
+        return;
+      }
+
+      setShowModal(false);
+      setSelectedEmployee(null);
+      setFormData({ name: '', employee_id: '', job_title: '', photo_url: '', join_date: '' });
+      fetchEmployees();
+    } catch {
+      setFormError('Terjadi kesalahan koneksi.');
+    } finally {
+      setIsSaving(false);
     }
-    
-    setShowModal(false);
-    setSelectedEmployee(null);
-    setFormData({ name: '', employee_id: '', job_title: '', photo_url: '', join_date: '' });
-    fetchEmployees();
   };
 
   const handleEdit = (emp: any) => {
+    setFormError('');
     setSelectedEmployee(emp);
     setFormData({
       name: emp.name,
@@ -128,7 +142,7 @@ export default function EmployeesPage() {
   };
 
   const handleToggleActive = async (emp: any) => {
-    await fetch(`/api/admin/employees/${emp.id}`, {
+    await adminFetch(`/api/admin/employees/${emp.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...emp, is_active: !emp.is_active })
@@ -177,7 +191,7 @@ export default function EmployeesPage() {
           return;
         }
 
-        const res = await fetch('/api/admin/employees/bulk', {
+        const res = await adminFetch('/api/admin/employees/bulk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ employees: employeesToUpload })
@@ -215,7 +229,7 @@ export default function EmployeesPage() {
     setIsGenerating(true);
     
     try {
-      const res = await fetch('/api/admin/generate-token', {
+      const res = await adminFetch('/api/admin/generate-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
