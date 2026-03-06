@@ -22,6 +22,18 @@ View your app in AI Studio: https://ai.studio/apps/a651bb28-364e-4255-b0e2-9474b
 3. Run the app:
    `npm run dev`
 
+## Docker Deployment
+
+1. Copy `.env.example` to `.env` and set secure values.
+2. Build and run container:
+   `docker compose up -d --build`
+3. Open app:
+   `http://localhost:3000`
+
+Data persistence:
+- SQLite DB is stored in `./data` (mounted to `/app/data`)
+- Uploaded files are stored in `./uploads` (mounted to `/app/uploads`)
+
 ## E2E Test
 
 Run automated API/security E2E:
