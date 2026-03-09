@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Html5QrcodeScanner } from 'html5-qrcode';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { Html5Qrcode, Html5QrcodeScannerState } from 'html5-qrcode';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useSettings } from '@/context/SettingsContext';
@@ -8,35 +8,64 @@ export default function ScanPage() {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const [error, setError] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const scanner = new Html5QrcodeScanner(
-      "reader",
-      { 
-        fps: 10, 
-        qrbox: { width: 250, height: 250 },
-        aspectRatio: 1.0,
-        showTorchButtonIfSupported: true
-      },
-      /* verbose= */ false
-    );
+    let isUnmounted = false;
+    const scanner = new Html5Qrcode('reader');
+    scannerRef.current = scanner;
 
-    scanner.render(onScanSuccess, onScanFailure);
+    const stopScanner = async () => {
+      if (!scannerRef.current) return;
 
-    function onScanSuccess(decodedText: string) {
-      // Handle the scanned code
-      validateToken(decodedText);
-      // Stop scanning after success to prevent multiple triggers
-      scanner.clear().catch(err => console.error("Failed to clear scanner", err));
-    }
+      const state = scannerRef.current.getState();
+      if (state === Html5QrcodeScannerState.SCANNING || state === Html5QrcodeScannerState.PAUSED) {
+        try {
+          await scannerRef.current.stop();
+        } catch (err) {
+          console.error('Failed to stop scanner', err);
+        }
+      }
 
-    function onScanFailure(error: any) {
-      // handle scan failure, usually better to ignore and keep scanning.
-      // console.warn(`Code scan error = ${error}`);
-    }
+      try {
+        scannerRef.current.clear();
+      } catch (err) {
+        console.error('Failed to clear scanner', err);
+      }
+    };
+
+    const startScanner = async () => {
+      try {
+        await scanner.start(
+          { facingMode: 'environment' },
+          {
+            fps: 10,
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1.0
+          },
+          (decodedText) => {
+            validateToken(decodedText);
+            stopScanner();
+          },
+          () => {
+            // Intentionally ignore per-frame decode errors.
+          }
+        );
+      } catch (err) {
+        if (isUnmounted) return;
+        console.error('Auto camera start failed', err);
+        showError('Izin kamera ditolak / tidak tersedia. Gunakan pilih gambar QR.');
+      }
+    };
+
+    startScanner();
 
     return () => {
-      scanner.clear().catch(err => console.error("Failed to clear scanner", err));
+      isUnmounted = true;
+      stopScanner();
+      scannerRef.current = null;
     };
   }, []);
 
@@ -95,6 +124,32 @@ export default function ScanPage() {
     setTimeout(() => setError(null), 3000);
   };
 
+  const handlePickImage = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImageSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !scannerRef.current) return;
+
+    setIsProcessingImage(true);
+    try {
+      const state = scannerRef.current.getState();
+      if (state === Html5QrcodeScannerState.SCANNING || state === Html5QrcodeScannerState.PAUSED) {
+        await scannerRef.current.stop();
+      }
+
+      const decodedText = await scannerRef.current.scanFile(file, true);
+      await validateToken(decodedText);
+    } catch (err) {
+      console.error('Image scan failed', err);
+      showError('QR pada gambar tidak terbaca');
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
   return (
     <div className="w-full h-full flex items-center justify-center p-8">
       <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
@@ -143,6 +198,24 @@ export default function ScanPage() {
             <div className="absolute top-0 right-0 w-24 h-24 border-t-[12px] border-r-[12px] border-gold-primary rounded-tr-[2rem] -mt-1 -mr-1 z-20"></div>
             <div className="absolute bottom-0 left-0 w-24 h-24 border-b-[12px] border-l-[12px] border-gold-primary rounded-bl-[2rem] -mb-1 -ml-1 z-20"></div>
             <div className="absolute bottom-0 right-0 w-24 h-24 border-b-[12px] border-r-[12px] border-gold-primary rounded-br-[2rem] -mb-1 -mr-1 z-20"></div>
+          </div>
+
+          <div className="w-full max-w-[500px] flex justify-center">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleImageSelected}
+            />
+            <button
+              type="button"
+              onClick={handlePickImage}
+              disabled={isProcessingImage}
+              className="px-6 py-3 rounded-full bg-brand-navy text-white text-lg disabled:opacity-60"
+            >
+              {isProcessingImage ? 'Memproses gambar...' : 'Pilih Gambar QR'}
+            </button>
           </div>
         </div>
       </div>
